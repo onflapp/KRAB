@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <title>capture</title>
+  <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+</head>
+
+<body>
+  <a href="/static/index.html">index</a>
+
+  <div>
+    <form action="/api/store" method="post" enctype="multipart/form-data">
+      <h1>Capture File</h1>
+      Path: <input name="path" type="text"></input>
+      Name: <input name="name" type="text"></input>
+      File: <input name="datafile" type="file"></input>
+
+      <input type="submit"></input>
+    </form>
+  </div>
+
+  <div>
+    <form action="/api/store" method="post" enctype="multipart/form-data">
+      <h1>Capture Text</h1>
+      Path: <input name="path" type="text"></input>
+      Name: <input name="name" type="text"></input>
+      Content: <textarea name="textcontent"></textarea>
+
+      <input type="submit"></input>
+    </form>
+  </div>
+
+
+</body>
+</html>
