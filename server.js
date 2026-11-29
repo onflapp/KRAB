@@ -1,5 +1,6 @@
 const Repository = require('./Repository');
 const SearchIndex = require('./SearchIndex');
+const Transformer = require('./Transformer');
 
 const express = require('express');
 const cors = require('cors');
@@ -11,6 +12,9 @@ const PORT = 3000;
 
 const repo = new Repository('./system', './_repository');
 const index = new SearchIndex('./_repository', repo);
+const exec = new Executor(repo);
+const trans = new Transformer(exec);
+
 const app = express();
 
 function start_api() {
@@ -46,7 +50,23 @@ function start_index() {
     await index.cleanUpIndex();
   };
 
-  index_proc();
+  utils.queue_exec_func('content_index_queue', index_proc);
+}
+
+function start_trans() {
+  let filter = function(it) {
+    if (it.name.endsWith('.md')) return false;
+    if (it.name.endsWith('.json')) return false;
+    if (it.path.startsWith('apps/')) return false;
+    if (it.path.startsWith('bins/')) return false;
+    return true;
+  };
+
+  let ls = (await repo.find('/')).filter(filter);
+  for (let i = 0; i < ls.length; i++) {
+    let it = ls[i];
+    await trans.transform('md', it.path);
+  }
 }
 
 async function main() {

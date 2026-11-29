@@ -3,6 +3,47 @@ const hash = require('node:crypto');
 const fs = require('fs-extra');
 const matter = require('gray-matter');
 
+function queue_exec_func(name, func) {
+  if (!name) return false;
+  if (!func) return false;
+
+  let queue = this['_queue_'+name];
+  if (!queue) {
+    queue = {
+      actions: [],
+      executing: false
+    };
+    this['_queue_'+name] = queue;
+  }
+
+  let exec_fn = function() {
+    let f = queue.actions.shift();
+
+    if (f && f.constructor.name == 'AsyncFunction') {
+      f().then(function() {
+        exec_fn();
+      });
+    }
+    else if (f && f instanceof Function) {
+      f();
+      exec_fn();
+    }
+    else {
+      queue.executing = false;
+    }
+  };
+
+  if (!queue.executing) {
+    queue.executing = true;
+    queue.actions.push(func);
+    exec_fn();
+  }
+  else {
+    queue.actions.pop();
+    queue.actions.push(func);
+  }
+}
+
 function resolve_path(p) {
   if (p.indexOf('./') == 0) {
     let n = paths.join(__dirname, p);
@@ -210,5 +251,6 @@ module.exports = {
   read_rec_md: read_rec_md,
   read_rec: read_rec,
   escape_md: escape_md,
+  queue_exec_func: queue_exec_func,
   resolve_path: resolve_path
 };
