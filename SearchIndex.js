@@ -33,7 +33,7 @@ class SearchIndex {
     let rv = {};
 
     if (this.repository) {
-      rv = await this.repository.makeRecordFromPath(rec.rec_id);
+      rv = await this.repository.read(rec.rec_id);
       if (rv == null) return null;
     }
 
@@ -50,10 +50,10 @@ class SearchIndex {
     }
 
     if (query) {
-      rv.matches = tools.extract_context(rec.rec_body, query, 10);
+      rv._matches = tools.extract_context(rec.rec_body, query, 10);
     }
     
-    if (!inc_text) delete rv.text;
+    if (!inc_text) delete rv._content;
     return rv;
   }
 
@@ -84,10 +84,27 @@ class SearchIndex {
     return r.join(' ');
   }
 
-  async updateRecord(rec, text) {
+  _make_attr_text(rec) {
+    let text = [];
+    for (let k in rec) {
+      if (k.charAt(0) == '_') continue;
+      if (k == 'path' || k == 'folder' || k == 'name') continue;
+
+      let v = rec[k];
+      if (v && typeof v == 'string') {
+        v = v.replace(/_/g, '-');
+        text.push(''+v);
+      }
+    }
+
+    return text.join('\n');
+  }
+
+  async update(rec) {
     if (!rec) return;
     if (!rec.name || !rec.path) return;
 
+    let text = rec._content;
     let id = rec.path;
     let toi = rec._toi;
     let rv = this.selectSQL.get(id);
@@ -99,17 +116,15 @@ class SearchIndex {
     let tags = '';
 
     if (rec.tags) {
-      if (Array.isArray(rec.tags) && rec.tags.length) tags = rec.tags.join(',');
-      else tags = rec.tags;
+      if (Array.isArray(rec.tags) && rec.tags.length) rec.tags = rec.tags.join(',');
+      tags = rec.tags;
     }
 
     if (text) {
-      let t = ''+title;
-      t = t.replace(/_/g, '-');
-      text = '\ntitle: '+t+'\ntype: '+type+'\ntags:'+tags+'\n\n'+text;
+      text += '\n' + this._make_attr_text(rec);
     }
     else {
-      text = '';
+      text = this._make_attr_text(rec);
     }
 
     if (rv) {
@@ -179,18 +194,20 @@ class SearchIndex {
     });
   }
 
-  async folders() {
+  async folders(folder, depth = 99) {
     return new Promise((done, error) => {
       let results = [];
       let rv = this.folderSQL.all();
       for (let i = 0; i < rv.length; i++) {
         let row = rv[i];
-        results.push({
-          folder: row.rec_folder,
-          count: row.records,
-          start: row.start,
-          end: row.end
-        });
+        let n = row.rec_folder.split('/').length - 1;
+
+        if (n <= depth) {
+          results.push({
+            folder: row.rec_folder,
+            count: row.records
+          });
+        }
       }
       done(results);
     });
@@ -213,7 +230,7 @@ class SearchIndex {
         if (filter.name)  sql.push('rec_name LIKE '+self._escape_name(filter.name)+'');
         if (filter.type)  sql.push('rec_type MATCH \''+self._escape_match(filter.type)+'\'');
         if (filter.tags)  sql.push('rec_tags MATCH \''+self._escape_match(filter.tags)+'\'');
-        if (filter.text) inc_text = true;
+        if (filter.content) inc_text = true;
       }
       
       if (query) {

@@ -9,7 +9,7 @@ const utils = require('./utils.js');
 const config = utils.read_json('./config.json');
 const BASE = utils.resolve_path(config.repositoryBase || './_repository');
 
-const repo = new Repository('./system', BASE);
+const repo = new Repository(BASE);
 const index= new SearchIndex(BASE, repo);
 
 const storage = multer.diskStorage({
@@ -86,7 +86,7 @@ function init_server_api(app) {
   });
 
   app.get('/api/folders', (req, res) => {
-    let folder = req.query.folder;
+    let folder = req.query.folder || '/';
     let depth = req.query.depth;
     
     repo.folders(folder, depth).then((rv) => {
@@ -164,7 +164,7 @@ function init_server_api(app) {
 
   });
 
-  app.get('/content*filepath', (req, res) => {
+  app.get('/repository*filepath', (req, res) => {
     let path = req.params.filepath.join('/');
     
     repo.resolvePath(path).then((fp) => {

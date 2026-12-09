@@ -8,18 +8,15 @@ const path = config.repositoryBase || './_repository';
 const args = utils.parse_args({
 });
 
-const repo = new Repository('./system', './_repository');
-const index = new SearchIndex('./_repository', repo);
+const repo = new Repository(path);
+const index = new SearchIndex(path, repo);
 
 async function index_records() {
-  let ls = await repo.find('/');
+  let ls = await repo.find('/', { content:true} );
   for (let i = 0; i < ls.length; i++) {
     let rec = ls[i];
-    let text = null;
-
-    if (rec) text = rec.text;
-
-    index.updateRecord(rec, text);
+    
+    index.update(rec);
   }
 }
 

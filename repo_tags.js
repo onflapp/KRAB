@@ -8,8 +8,8 @@ const path = config.repositoryBase || './_repository';
 const args = utils.parse_args({
 });
 
-const repo = new Repository('./system', './_repository');
-const index = new SearchIndex('./_repository', repo);
+const repo = new Repository(path);
+const index = new SearchIndex(path, repo);
 
 async function main() {
   let tags = await index.tags();

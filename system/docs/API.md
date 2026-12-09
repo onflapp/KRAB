@@ -11,6 +11,14 @@ Use absolute URLs for REST calls. Encode spaces and other reserved characters in
 - **Name**: the name of a file or other content item, such as `meeting notes.md`.
 - **Path**: the folder and name joined with a slash, such as `documents/work/ProjectX/meeting notes.md`.
 
+### Type of files
+
+There are two different types of records (files) that API can return:
+
+- **Folder**: a folder (directory) can possibly contains folders or other file types
+- **Markdown Document**: file will contain front-matter + markdown content. `type` metadata field might contain more specific type (e.g. PDF Document Markdown Content)
+
+The repository does not work with binary files directly. All files are treated as markdown files, binary files might be referred using `resource` metadata field.
 
 ## List files
 
@@ -36,7 +44,6 @@ Omit `folder` to list files at the repository root.
     "title": "notes",
     "timestamp": "2026-11-23T10:47:04.847Z",
     "type": "Markdown Document",
-    "resource": "file:///Users/foo/Documents/_repository/docs/notes.md",
     "folder": "docs",
     "name": "notes.md",
     "path": "docs/notes.md"
@@ -62,7 +69,7 @@ To search for text content use `search_text_content` tool.
 
 ### Parameter descriptions
 
-- `folder` (optional): Slash-separated folder path, e.g. `documents/work/ProjectX`. Limits the search to this folder. You can use wild-cards (e.g `documents/work/ProjectX/* will search everything below this folder).
+- `folder` (optional): Slash-separated folder path, e.g. `documents/work/ProjectX`. Limits the search to this folder. You can use wild-cards (e.g `documents/work/ProjectX/*` will search everything below this folder).
 - `name` (optional): file name, you might use wild-card to match file extensions (e.g. `*.docx` or `prefix-*.txt`).
 
 ### Optional filters
@@ -80,7 +87,6 @@ The listing tool supports these optional filters:
     "title": "notes",
     "timestamp": "2026-11-23T10:47:04.847Z",
     "type": "Markdown Document",
-    "resource": "file:///Users/foo/Documents/_repository/docs/notes.md",
     "folder": "docs",
     "name": "notes.md",
     "path": "docs/notes.md"
@@ -123,7 +129,6 @@ The response is an array of matching file records, using the same metadata field
     "title": "notes",
     "timestamp": "2026-11-23T10:47:04.847Z",
     "type": "Markdown Document",
-    "resource": "file:///Users/foo/Documents/_repository/docs/notes.md",
     "folder": "docs",
     "name": "notes.md",
     "path": "docs/notes.md"
@@ -135,7 +140,7 @@ The response is an array of matching file records, using the same metadata field
 ## List folders
 
 
-Lists subfolder paths beneath a starting folder. The result is a flat list of full paths; it does not include files or the starting folder itself. Only folders that contain files are returned.
+Lists subfolder paths beneath a starting folder. The result is list of paths and count of other files/folders it might contain; it does not include files or the starting folder itself
 
 ```http
 GET http://localhost:3000/api/folders?folder=<folder>&depth=<depth>
@@ -152,9 +157,18 @@ Omit `folder` to start at the repository root. Set `depth=0` to list direct subf
 
 ```json
 [
-  "documents/test",
-  "documents/work",
-  "documents/work/ProjectX"
+  {
+      "folder":"documents/test",
+      "count":3
+  },
+  {
+      "folder":"documents/work",
+      "count":1
+  },
+  {
+      "folder":"documents/work/ProjectX",
+      "count":0
+  }
 ]
 ```
 
@@ -164,10 +178,10 @@ To list files in a returned subfolder, call `/api/list?folder=<subfolder-path>`.
 ## Retrieve content
 
 
-Returns the content of a file at the given repository path.
+Returns content of a file at the given repository path.
 
 ```http
-GET http://localhost:3000/content/<path>
+GET http://localhost:3000/repository/<path>
 ```
 
 `path` is the folder and name joined with a slash, for example `documents/work/ProjectX/meeting%20notes.md`.

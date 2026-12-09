@@ -31,8 +31,8 @@
           rv.json().then((ls) => {
             let txt = [];
             ls.forEach((it) => {
-              if (it.name.endsWith('.html')) {
-                txt.push(`<li><a href="/content${it.path}">${it.name}</a> (<a href="/content/${it.path}.md">info</a>)</li>`);
+              if (it.name.endsWith('.html.md')) {
+                txt.push(`<li><a href="/repository/${it.path}">${it.name}</a> (<a href="/repository/${it.path}">info</a>)</li>`);
               }
             });
             document.getElementById('app_list').innerHTML = txt.join('\n');
@@ -64,8 +64,11 @@
     <script>chatgpt_info()</script>
 
     <h3>Getting started building your app</h3>
+    <pre>
     prompt: give me API information from the app_repository MCP
 create web app using this API to...
+    get tools from app_repository MCP
+    </pre>
 
     <h3>Available Apps</h3>
     <ul id="app_list"></ul>

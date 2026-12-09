@@ -1,6 +1,7 @@
 const Repository = require('./Repository');
 const SearchIndex = require('./SearchIndex');
 const Transformer = require('./Transformer');
+const Executor = require('./Executor');
 
 const express = require('express');
 const cors = require('cors');
@@ -8,10 +9,11 @@ const fs = require('fs-extra');
 const utils = require('./utils.js');
 
 const config = utils.read_json('./config.json');
-const PORT = 3000;
+const PORT = config.port || 3000;
+const BASE = config.repositoryBase || './_repository';
 
-const repo = new Repository('./system', './_repository');
-const index = new SearchIndex('./_repository', repo);
+const repo = new Repository(BASE);
+const index = new SearchIndex(BASE, repo);
 const exec = new Executor(repo);
 const trans = new Transformer(exec);
 
@@ -44,7 +46,7 @@ function start_index() {
 
       if (rec) text = rec.text;
 
-      index.updateRecord(rec, text);
+      index.update(rec, text);
     }
 
     await index.cleanUpIndex();
@@ -54,24 +56,32 @@ function start_index() {
 }
 
 function start_trans() {
-  let filter = function(it) {
-    if (it.name.endsWith('.md')) return false;
-    if (it.name.endsWith('.json')) return false;
-    if (it.path.startsWith('apps/')) return false;
-    if (it.path.startsWith('bins/')) return false;
-    return true;
-  };
+  console.log('- transformer');
 
-  let ls = (await repo.find('/')).filter(filter);
-  for (let i = 0; i < ls.length; i++) {
-    let it = ls[i];
-    await trans.transform('md', it.path);
+  let trans_proc = async function() {
+    let filter = function(it) {
+      if (it.name.endsWith('.md')) return false;
+      if (it.name.endsWith('.json')) return false;
+      if (it.path.startsWith('apps/')) return false;
+      if (it.path.startsWith('bins/')) return false;
+      return true;
+    };
+
+    let ls = (await repo.find('/')).filter(filter);
+    for (let i = 0; i < ls.length; i++) {
+      let it = ls[i];
+      console.log('X:'+it.path);
+      await trans.transform('md', it.path);
+    }
   }
+
+  utils.queue_exec_func('content_trans_queue', trans_proc);
 }
 
 async function main() {
   start_api();
-  start_index();
+  //start_index();
+  //start_trans();
   start_http();
 }
 

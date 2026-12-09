@@ -1,5 +1,4 @@
 const Repository = require('./Repository');
-const SearchIndex = require('./SearchIndex');
 
 const utils = require('./utils.js');
 const config = utils.read_json('./config.json');
@@ -9,13 +8,14 @@ const args = utils.parse_args({
   type: { type: 'string', short: 't' },
   name: { type: 'string', short: 'n' },
   tags: { type: 'string', short: 'g' },
-  folder: { type: 'string', short: 'd' },
+  content: { type: 'boolean', short: 'c' },
+  depth: { type: 'string', short: 'd' },  
   start: { type: 'string', short: 's' },
-  end: { type: 'string', short: 'e' }
+  end: { type: 'string', short: 'e' },
+  folder: { type: 'positional' }
 });
 
-const repo = new Repository('./system', path);
-const index = new SearchIndex(path, repo);
+const repo = new Repository(path);
 
 async function main() {
   let filter = {};
@@ -23,10 +23,13 @@ async function main() {
   if (args.values.type) filter.type = args.values.type;
   if (args.values.name) filter.name = args.values.name;
   if (args.values.tags) filter.tags = args.values.tags;
-  if (args.values.folder) filter.folder = args.values.folder;
+  if (args.values.content) filter.content = args.values.content;
 
-  let ls = await index.search(null, filter);
-  console.log(ls);
+  let ls = await repo.find(args.folder[0], filter);
+  for (let i = 0; i < ls.length; i++) {
+    let it = ls[i];
+    console.log(ls);
+  }
 }
 
 main();

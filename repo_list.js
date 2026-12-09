@@ -4,13 +4,26 @@ const config = utils.read_json('./config.json');
 
 const path = config.repositoryBase || './_repository';
 const args = utils.parse_args({
-  folder: { type: 'string', short: 'd' }
+  type: { type: 'string', short: 't' },
+  name: { type: 'string', short: 'n' },
+  tags: { type: 'string', short: 'g' },
+  content: { type: 'boolean', short: 'c' },
+  start: { type: 'string', short: 's' },
+  end: { type: 'string', short: 'e' },
+  folder: { type: 'positional' }
 });
 
-const repo = new Repository('./system', './_repository');
+const repo = new Repository(path);
 
 async function main() {
-  let ls = await repo.list(args.values.folder);
+  let filter = {};
+
+  if (args.values.type) filter.type = args.values.type;
+  if (args.values.name) filter.name = args.values.name;
+  if (args.values.tags) filter.tags = args.values.tags;
+  if (args.values.content) filter.content = args.values.content;
+
+  let ls = await repo.list(args.folder[0], filter);
   for (let i = 0; i < ls.length; i++) {
     let it = ls[i];
     console.log(it);

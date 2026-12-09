@@ -1,5 +1,8 @@
 Finds files whose text content contains the given string.
 
+It will return markdown. Each section is delimited by `<!-- start -->` and `<!-- end -->` comments.
+The first line is title and then following information, type, path (folder + name), timestamp and list of text matches extracted from the text content.
+
 Results are sorted by file timestamp, newest first, not by relevance. At most `limit` files are returned (default 10), and the result says when more matches exist.
 
 Use `folder` to restrict the search to one folder and its sub-folders.

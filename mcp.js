@@ -8,6 +8,7 @@ const { SSEServerTransport } = require("@modelcontextprotocol/sdk/server/sse.js"
 const { z } = require("zod");
 const fs = require('fs-extra');
 const paths = require('path');
+const matter = require('gray-matter');
 
 const utils = require('./utils.js');
 
@@ -26,7 +27,7 @@ const server = new McpServer({
 });
 
 const BASE = config.repositoryBase || './_repository';
-const repo = new Repository('./system', BASE);
+const repo = new Repository(BASE);
 const index = new SearchIndex(BASE, repo);
 
 /*
@@ -60,18 +61,26 @@ server.registerTool(
     }
   },
   async ({ folder }) => {
-    let ls = await repo.list(folder);
+    let ls = await repo.list(folder || '');
     let text = [];
+    let result = [];
 
     if (ls.length) {
       if (folder) text.push(`### folder "${folder}" contains ${ls.length} files:`);
       else       text.push(`### root folder of the repository contains ${ls.length} files:`);
 
-      text.push('| title | path (folder + name) | type | timestamp |');
-      text.push('| ----- | ------------------- | ---- | --------- |');
-
       for (const it of ls) {
-        text.push('| '+ utils.escape_md(it.title) + ' | ' + it.path + ' | ' + it.type + ' | ' + it.timestamp.toISOString() + ' |');
+        result.push('<!-- start -->');
+        if (it.title) {
+          text.push('# '+ utils.escape_md(it.title));
+        }
+        text.push('name: ' + it.name);
+        text.push('path: ' + it.path);
+        text.push('type: ' + it.type);
+        if (it.timestamp) {
+          text.push('timestamp: ' + it.timestamp.toISOString());
+        }
+        result.push('<!-- end -->');
       }
     }
     else {
@@ -118,9 +127,6 @@ server.registerTool(
       if (folder) result.push(`### found ${ls.length} files in folder "${folder}":`);
       else result.push(`### found ${ls.length} files in the repository:`);
 
-      result.push('| title | path (folder + name) | type | timestamp |');
-      result.push('| ----- | ------------------- | ---- | --------- |');
-
       let n = 0;    
       for (const it of ls) {
         if (limit && n >= limit) {
@@ -129,7 +135,17 @@ server.registerTool(
         }
         n++;
 
-        result.push('| '+ utils.escape_md(it.title) + ' | ' + it.path + ' | ' + it.type + ' | ' + it.timestamp.toISOString() + ' |');
+        result.push('<!-- start -->');
+        if (it.title) {
+          result.push('# '+ utils.escape_md(it.title));
+        }
+        result.push('name: ' + it.name);
+        result.push('path: ' + it.path);
+        result.push('type: ' + it.type);
+        if (it.timestamp) {
+          result.push('timestamp: ' + it.timestamp.toISOString());
+        }
+        result.push('<!-- end -->');
       }
     }
     else {
@@ -176,9 +192,6 @@ server.registerTool(
       if (folder) result.push(`### found ${ls.length} files in folder "${folder}":`);
       else result.push(`### found ${ls.length} files in the repository:`);
 
-      result.push('| title | path (folder + name) | type | timestamp |');
-      result.push('| ----- | ------------------- | ---- | --------- |');
-
       let n = 0;    
       for (const it of ls) {
         if (limit && n >= limit) {
@@ -187,7 +200,25 @@ server.registerTool(
         }
         n++;
 
-        result.push('| '+ utils.escape_md(it.title) + ' | ' + it.path + ' | ' + it.type + ' | ' + it.timestamp.toISOString() + ' |');
+        result.push('<!-- start -->');
+        if (it.title) {
+          result.push('# '+utils.escape_md(it.title));
+        }
+        result.push('name:'+it.name);
+        result.push('path:'+it.path);
+        result.push('type:'+it.type);
+        if (it.timestamp) {
+          result.push('timestamp:'+it.timestamp.toISOString());
+        }
+        result.push('## search matches:');
+
+        if (it._matches) {
+          for (let m of it._matches) {
+            result.push(m+'\n');
+          }
+        }
+
+        result.push('<!-- end -->');
       }
     }
     else {
@@ -215,15 +246,17 @@ server.registerTool(
     }
   },
   async ({ folder, depth }) => {
-    let ls = await repo.folders(folder, depth);
+    let ls = await index.folders(folder, depth);
     let text = [];
 
     if (ls.length) {
       if (folder) text.push(`### all sub-folders of folder "${folder}":`);
-      else       text.push(`### all folder in the repostiory:`);
+      else       text.push(`### all folder in the repository:`);
 
       ls.forEach((it) => {
-        text.push('- '+it);
+        if (it.folder) {
+          text.push('- '+it.folder);
+        }
       });
     }
     else {
@@ -246,15 +279,14 @@ server.registerTool(
     title: "Read text content",
     description: "Return full text content of file at path.",
     inputSchema: {
-      path: z.string().describe("path is combination of folder and name (e.g. docs/work/text.md)")
+      path: z.string().describe("path is combination of folder and name (e.g. docs/work/text.md)"),
+      metadata: z.boolean().optional().describe("include metadata as front-matter")
     }
   },
-  async ({ path }) => {
-
-    let fp = await repo.resolvePath(path);
-    let text = await fs.readFile(fp, 'utf8');
-
+  async ({ path, metadata }) => {
     let content = [];
+    let text = await repo.readMarkdown(path, metadata);
+
     content.push({
       type: "text",
       text: (text || '')
@@ -267,18 +299,73 @@ server.registerTool(
 );
 
 server.registerTool(
-  "store_text_content",
+  "write_text_content",
   {
     title: "Store text content in the repository",
-    description: "Store text content in the repository in file specified by path",
+    description: "Store text content in the repository in file specified by path. The content might contain front-matter.",
     inputSchema: {
       path: z.string().describe("path is combination of folder and name (e.g. docs/work/text.md)"),
       content: z.string().describe("text content")
     }
   },
   async ({ path, content }) => {
-    let fp = await repo.preparePath(path);
-    await fs.writeFile(fp, content);
+
+    let minfo = matter(content);
+    let mdata = minfo.data;
+    let mtext = minfo.content.trim();
+
+    if (mdata && mtext) {
+      let rec = {};
+      for (let k in mdata) {
+        rec[k] = mdata[k];
+      }
+      rec._content = mtext;
+      repo.write(path, rec);
+    }
+    else if (mtext) {
+      repo.write(path, {_content:mtext});
+    }
+
+    return {
+      content: [{ 
+        type: "text",
+        text: ''
+      }] 
+    };
+  }
+);
+
+server.registerTool(
+  "update_metadata",
+  {
+    title: "Update metadata associated with one or more existing paths",
+    description: utils.read_text('./system/docs/mcp-update_metadata.md'),
+    inputSchema: {
+      items: z.array(
+        z.object({
+          path: z.string().describe('path'),
+          name: z.string().describe('metadata name'),
+          value: z.string().describe('metadata value as text')
+        })
+      ).min(1).describe('paths and metadata to store')
+    }
+  },
+  async ({ items }) => {
+    let map = {};
+
+    for (let it of items) {
+      let obj = map[it.path];
+      if (!obj) {
+        obj = {};
+        map[it.path] = obj;
+      }
+      obj[it.name] = it.value;
+    }
+
+    for (let k in map) {
+      let v = map[k];
+      repo.write(k, v);
+    }
 
     return {
       content: [{ 
@@ -302,11 +389,9 @@ server.registerTool(
   },
   async ({ name, content, description }) => {
     let ap = '/apps/'+name+'.html';
-    let fp = await repo.preparePath(ap);
-    let mp = await repo.preparePath(ap+'.md');
 
-    await fs.writeFile(fp, content);
-    await fs.writeFile(mp, description);
+    await repo.writeContent(ap, content);
+    await repo.writeContent(ap+'.md', description);
 
     return {
       content: [{ 

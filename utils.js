@@ -54,6 +54,23 @@ function resolve_path(p) {
   }
 }
 
+function touch(p) {
+  const now = new Date();
+  try {
+    fs.utimesSync(p, now, now);
+    return true;
+  } 
+  catch (err) {
+    if (err.code === 'ENOENT') {
+      closeSync(openSync(p, 'a'));
+      return true;
+    } 
+    else {
+      return false;
+    }
+  }
+}
+
 function read_json(p) {
   let n = resolve_path(p);
   return fs.readJsonSync(n);
@@ -77,85 +94,6 @@ function read_lines(p, n) {
     txt.push(line);
 	}
   return txt.join('');
-}
-
-function read_rec(p) {
-  let x = paths.extname(p);
-
-  if (x == '.md') return read_rec_md(p, true);
-  else return read_rec_file(p);
-}
-
-function read_rec_file(p) {
-  let rec = {};
-  let stat = fs.statSync(p);
-
-  rec._toi = Math.trunc(stat.mtimeMs);
-  rec._file = p;
-  rec.title = paths.parse(p).name;
-  rec.resource = 'file://'+escape(p);
-  rec.timestamp = new Date(rec._toi);
-  
-  let ext = paths.extname(p);
-  if (ext) {
-    rec.type = ext.substr(1).toUpperCase() + ' Document';
-  }
-  else {
-    rec.type = 'File';
-  }
-
-  return rec;
-}
-
-function read_rec_md(p, include_text) {
-  let txt = read_text(p);
-  let minfo = matter(txt);
-  let mdata = minfo.data;
-
-  let rec = {};
-  if (include_text) {
-    rec.text = minfo.content;
-  }
-
-  for (let k in mdata) {
-    if (k.charAt(0) == '_') continue;
-    if (k == 'timestamp') {
-      rec[k] = mdata[k];
-    }
-    else { //make sure we convert to string
-      rec[k] = ''+mdata[k];
-    }
-  }
-
-  let stat = fs.statSync(p);
-  rec._toi = Math.trunc(stat.mtimeMs);
-  rec._file = p;
-
-  if (typeof mdata.timestamp == 'string') {
-    let dt = new Date(mdata.timestamp);
-    if (dt && !isNaN(dt)) {
-      rec.timestamp = dt;
-    }
-  }
-
-  if (!rec.title) {
-    let tt = paths.parse(p).name;
-    rec.title = tt;
-  }
-
-  if (!rec.timestamp) {
-    rec.timestamp = new Date(rec._toi);
-  }
-  
-  if (!rec.type) {
-    rec.type = 'Markdown Document';
-  }
-
-  if (!rec.resource) {
-    rec.resource = 'file://'+escape(p);
-  }
-
-  return rec;
 }
 
 function make_sha256(buf) {
@@ -247,9 +185,6 @@ module.exports = {
   read_json: read_json,
   read_text: read_text,
   read_lines: read_lines,
-  read_rec_file: read_rec_file,
-  read_rec_md: read_rec_md,
-  read_rec: read_rec,
   escape_md: escape_md,
   queue_exec_func: queue_exec_func,
   resolve_path: resolve_path
