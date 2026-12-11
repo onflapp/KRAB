@@ -31,8 +31,12 @@
           rv.json().then((ls) => {
             let txt = [];
             ls.forEach((it) => {
-              if (it.name.endsWith('.html.md')) {
-                txt.push(`<li><a href="/repository/${it.path}">${it.name}</a> (<a href="/repository/${it.path}">info</a>)</li>`);
+              console.log(it);
+              if (it.name.endsWith('.html.md') && it.resource) {
+                let a = it.resource.match(/^\[(.*?)\]\((.*?)\)$/);
+                if (a) {
+                  txt.push('<li><a href="'+a[2]+'">'+a[1]+'</a> (<a href="/repository/'+it.path+'">info</a>)</li>');
+                }
               }
             });
             document.getElementById('app_list').innerHTML = txt.join('\n');

@@ -16,8 +16,12 @@ class Transformer {
 
     let repo = this.executor.repository;
     let output = input+'.md';
-    let outf = await repo.preparePath(output);
-    let rec = await repo.makeRecordFromPath(input);
+    let file = await repo.resolvePath(input);
+    let rec = {
+      _content:content,
+      resource:'file://'+escape(file)
+    };
+
     let info = matter(content);
 
     if (info && info.data) {
@@ -27,14 +31,7 @@ class Transformer {
       }
     }
 
-    delete rec['_toi'];
-    delete rec['_file'];
-    delete rec['path'];
-    delete rec['folder'];
-    delete rec['name'];
-
-    let data = matter.stringify(info.content || '', rec);
-    await fs.writeFile(outf, data);
+    repo.write(output, rec);
 
     return output;
   }
@@ -51,6 +48,8 @@ class Transformer {
 
     if (task) {
       let content = await task.execute();
+      if (!content) content = '<!-- empty -->';
+
       let rv = await this._writeFileMD(content, input);
       console.log(rv);
     }

@@ -4,6 +4,7 @@ const SearchIndex = require('./SearchIndex');
 const fs = require('fs-extra');
 const paths = require('path');
 const multer  = require('multer');
+const matter = require('gray-matter');
 const utils = require('./utils.js');
 
 const config = utils.read_json('./config.json');
@@ -145,17 +146,30 @@ function init_server_api(app) {
     let forward = '/static/index.html';
     
     if (req.file) {
-      let fp = dir+'/'+(name || req.file.filename || 'untitled');
-      repo.importFromPath(req.file.path, fp).then((rv) => {
+      let tt = (new Date().getTime());
+      let fp = dir+'/'+(name || req.file.filename || tt+'untitled');
+      repo.importContent(req.file.path, fp, true).then((rv) => {
         res.redirect(forward);
       });
     }
     else if (req.body.textcontent) {
-      let fp = dir+'/'+(name || 'untitled.txt');
-      repo.preparePath(fp).then((rv) => {
-        fs.writeFile(rv, req.body.textcontent).then(() => {
-          res.redirect(forward);
-        });
+      let tt = (new Date().getTime());
+      let fp = dir+'/'+(name || tt+'-untitled.md');
+      let txt = req.body.textcontent.trim();
+
+      let minfo = matter(txt);
+      let mdata = minfo.data;
+      let rec = {};
+
+      if (mdata) {
+        for (let k in mdata) {
+          rec[k] = mdata[k];
+        }
+      }
+      rec._content = txt;
+
+      repo.write(fp, rec).then((rv) => {
+        res.redirect(forward);
       });
     }
     else {

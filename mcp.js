@@ -27,6 +27,8 @@ const server = new McpServer({
 });
 
 const BASE = config.repositoryBase || './_repository';
+const PORT = config.port || 3000;
+
 const repo = new Repository(BASE);
 const index = new SearchIndex(BASE, repo);
 
@@ -242,7 +244,7 @@ server.registerTool(
     description: utils.read_text('./system/docs/mcp-list_all_folders.md'),
     inputSchema: {
       folder: z.string().optional().describe("folder to start from"),
-      depth: z.number().int().min(1).max(99).default(1).describe("max depth")
+      depth: z.number().int().min(1).max(100).default(1).describe("max depth")
     }
   },
   async ({ folder, depth }) => {
@@ -277,7 +279,7 @@ server.registerTool(
   "read_text_content",
   {
     title: "Read text content",
-    description: "Return full text content of file at path.",
+    description: "Return full text content of file at path. If file is not markdown and `metadata` flag is set to `true`, return information about the file in markdown format",
     inputSchema: {
       path: z.string().describe("path is combination of folder and name (e.g. docs/work/text.md)"),
       metadata: z.boolean().optional().describe("include metadata as front-matter")
@@ -285,7 +287,18 @@ server.registerTool(
   },
   async ({ path, metadata }) => {
     let content = [];
-    let text = await repo.readMarkdown(path, metadata);
+    let text = '';
+    let x = paths.extname(path);
+
+    if (x == '.md') {
+      text = await repo.readMarkdown(path, metadata);
+    }
+    else if (metadata) {
+      text = await repo.readMarkdown(path, true);
+    }
+    else {
+      text = await repo.readContent(path);
+    }
 
     content.push({
       type: "text",
@@ -380,7 +393,7 @@ server.registerTool(
   "publish_webapp",
   {
     title: "Publish custom web application",
-    description: "Publish custom web application that will access the content repository using REST API. The web app is stored as /apps<name>.html and accessible using http://localhost:3000/content<name>.html URL. This tool is for publishing web apps only, use tool publish_script to publish executable scripts, commands or services",
+    description: "Publish custom web application that will access the content repository using REST API. The web app is stored as /apps<name>.html and accessible using http://localhost:"+PORT+"/content<name>.html URL. This tool is for publishing web apps only, use tool publish_script to publish executable scripts, commands or services",
     inputSchema: {
       name: z.string().describe("name of the webapp"),
       content: z.string().describe("HTML content of the webapp"),
@@ -388,15 +401,17 @@ server.registerTool(
     }
   },
   async ({ name, content, description }) => {
+    let au = 'http://localhost:'+PORT+'/repository';
     let ap = '/apps/'+name+'.html';
+    let md = '---\ntype: Webb App\nresource: "['+name+']('+au+ap+')"\n---\n'+description;
 
     await repo.writeContent(ap, content);
-    await repo.writeContent(ap+'.md', description);
+    await repo.writeContent(ap+'.md', md);
 
     return {
       content: [{ 
         type: "text",
-        text: '['+name+'](http://localhost:3000/content'+ap+')'
+        text: '['+name+']('+au+ap+')'
       }] 
     };
   }
@@ -406,7 +421,7 @@ server.registerTool(
   "publish_script",
   {
     title: "Publish custom script command",
-    description: "Publish custom executable scripts that can be called from web app using REST api. The script is stored as /bins<name> and can be called using GET /api/exec?name=<name>&input=<path>&output=<path> REST API call. Each script must accept input and output paths as command line arguments. This tool is for publishing scripts only, use publish_webapp to publish web apps instead",
+    description: utils.read_text('./system/docs/mcp-publish_script.md'),
     inputSchema: {
       name: z.string().describe("name of the script"),
       content: z.string().describe("text content of the script"),
@@ -415,22 +430,42 @@ server.registerTool(
   },
   async ({ name, content, description }) => {
     let ap = '/bins/'+name;
-    let fp = await repo.preparePath(ap);
-    let mp = await repo.preparePath(ap+'.md');
+    let md = '---\ntype: Transformation Script\nsource: '+ap+'\n---\n'+description;
 
-    await fs.writeFile(fp, content);
-    await fs.writeFile(mp, description);
+    await repo.writeContent(ap, content);
+    await repo.writeContent(ap+'.md', md);
 
     return {
       content: [{ 
         type: "text",
-        text: 'script published as '+name
+        text: 'script description published to /bins/'+name+'.md'
       }] 
     };
   }
 );
 
+server.registerTool(
+  "make_repository_link",
+  {
+    title: "Make link that points to document in the repository",
+    description: "use this tool to turn paths other tools return info clickable links that lead directory to that document in the repostory",
+    inputSchema: {
+      path: z.string().describe("path")
+    }
+  },
+  async ({ path }) => {
+    if (path.charAt(0) == '/') path = path.substr(1);
 
+    let url = 'http://localhost:'+PORT+'/repository/'+escape(path);
+
+    return {
+      content: [{ 
+        type: "text",
+        text: url
+      }] 
+    };
+  }
+);
 
 let transport = null;
 

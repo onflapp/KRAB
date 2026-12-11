@@ -10,9 +10,7 @@ class Repository {
   }
 
   _matchName(name) {
-    let x = paths.extname(name);
-    if (x == '.md') return true;
-    else return false;
+    return true;
   }
 
   _matchFilter(rec, filter) {
@@ -50,6 +48,16 @@ class Repository {
     return mdata;
   }
 
+  async _makeItemFromFile(file) {
+    file = paths.resolve(file);
+    let item = await fs.stat(file);
+
+    item._file = file;
+    item.path = file.substr(this.repoPath.length+1);
+
+    return item;
+  }
+
   async _makeRecordDir(item) {
     let p = item.path;
     let rec = {};
@@ -67,6 +75,10 @@ class Repository {
   }
 
   async _makeRecordFile(item) {
+    if (typeof item == 'string') {
+      item = await this._makeItemFromFile(item);
+    }
+
     let p = item.path;
     let f = item._file;
     let stat = fs.statSync(f);
@@ -77,7 +89,8 @@ class Repository {
     rec.title = paths.parse(p).name;
     rec.name = rec.title;
     rec.folder = paths.dirname(p);
-    rec.resource = 'file://'+escape(p);
+    rec.resource = 'file://'+escape(f);
+    rec.path = p;
     rec.timestamp = new Date(rec._toi);
   
     let ext = paths.extname(p);
@@ -96,6 +109,10 @@ class Repository {
   }
 
   async _makeRecordMD(item, filter) {
+    if (typeof item == 'string') {
+      item = await this._makeItemFromFile(item);
+    }
+
     let p = item.path;
     let f = item._file;
     let rec = {};
@@ -184,9 +201,14 @@ class Repository {
 
   async _listRecords(folder, tree, filter) {
     let self = this;
+    let md_only = true;
     let dir = paths.join(this.repoPath, (folder || ''));
     let ls = await self._readDir(dir, tree);
     let rv = [];
+
+    if (filter && filter.includeAll) {
+      md_only = false;
+    }
 
     let match = function(it) {
       let p = paths.join(it.parentPath, it.name);
@@ -207,7 +229,7 @@ class Repository {
       if (item.isFile() && ext == '.md') {
         rec = await this._makeRecordMD(item, filter);
       }
-      else if (item.isFile()) {
+      else if (item.isFile() && md_only == false) {
         rec = await this._makeRecordFile(item);
       }
       else if (item.isDirectory()) {
@@ -278,6 +300,24 @@ class Repository {
     await fs.writeFile(p, content);
   }
 
+  async importContent(source, path, move) {
+    let p = await this._preparePath(path);
+    if (move) {
+      console.log('move:' + source + ' to ' + p);
+      await fs.move(source, p, {overwrite:true});
+    }
+    else {
+      console.log('copy:' + source + ' to ' + p);
+      await fs.copy(source, p, {overwrite:true});
+    }
+
+    let ext = paths.extname(path);
+    if (ext != '.md') {
+      let rec = await this._makeRecordFile(p);    
+      await this.write(path+'.md', rec);
+    }
+  }
+
   async write(path, rec) {
     let p = await this.resolvePath(path);
     let content = '';
@@ -290,7 +330,13 @@ class Repository {
       p = await this._preparePath(path);
     }
 
-    if (!nrec) nrec = {};
+    if (!nrec) {
+      nrec = {
+        type:'Markdown Document',
+        timestamp: new Date()
+      };
+    }
+
     if (rec) { //is rec, merge it
       for (let k in rec) {
         if (k.charAt(0) == '_') continue;
@@ -354,8 +400,16 @@ class Repository {
     }
     else {
       let content = rec._content || '';
-      return content;
+      delete nrec._content;
+
+      let text = matter.stringify(content, nrec);
+      return text;
     }
+  }
+
+  async readContent(path) {
+    let p = await this.resolvePath(path);
+    return await fs.readFile(p, 'utf8');
   }
 }
 

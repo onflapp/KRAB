@@ -11,4 +11,4 @@ Other tools that return attributes (`search_text_content`, `find_files`, `list_f
 - `items` : array of attributes to be updated. Each item in the array contains:
   - `path` : path to apply attribute to
   - `name` : name of custom attribute or attribute you want to override
-  - `value` : value of the attribute
+  - `value` : value of the attribute, if set to empty value, attribute will be removed
