@@ -473,6 +473,10 @@ server.registerTool(
   }
 );
 
+require('./mcp_ui.js').init_ui_handler(server);
+
+/******************************************/
+
 let transport = null;
 
 function init_remote_server(app) {

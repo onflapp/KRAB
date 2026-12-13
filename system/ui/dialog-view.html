@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="http://localhost:3000/static/styles.css"/>
+  <script src="http://localhost:3000/static/libs.js"></script>
+</head>
+
+<body>
+  <div id="result">-</div>
+  <div id="button">send</div>
+  <script>
+
+    function show(data) {
+      const out = document.getElementById("result");
+      out.innerHTML = 'hello';
+    }
+
+    init();
+
+    document.getElementById("button").onclick = async () => {
+      //const result = await request("tools/call", { name: "reply_from_dialog", arguments: { value:'hello there' } });
+      const result await reply('hello there');
+    };
+
+  </script>
+</body>
+</html>
