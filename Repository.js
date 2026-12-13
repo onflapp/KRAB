@@ -236,6 +236,8 @@ class Repository {
         rec = await this._makeRecordDir(item);
       }
 
+      if (!rec) continue;
+
       rec = self._matchFilter(rec, filter);
 
       if (rec) rv.push(rec);

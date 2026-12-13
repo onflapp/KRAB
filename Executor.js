@@ -84,14 +84,9 @@ class Executor {
     return '';
   }
 
-  async scripts() {
-    let ls = await this.repository.list('bins');
-    return ls;
-  }
-
-  async prepareTask(name, input, output) {
+  async prepareTask(script, input, output) {
+    let spath = await this.repository.resolvePath(script);
     let inf = await this.repository.resolvePath(input);
-    let script = await this.repository.resolvePath('bins/'+name);
     let outf = null;
     
     if (output) outf = await this.repository.preparePath(output);
@@ -100,9 +95,15 @@ class Executor {
       console.error('missing input');
       return null;
     }
-    else if (script) {
-      let cmd = this._findCommandForScript(script);
-      let task = new ExecutorTask(cmd, script, inf, outf);
+
+    if (!spath) {
+      console.error('script '+script+' cannot be resolved');
+      return null;
+    }
+
+    if (spath) {
+      let cmd = this._findCommandForScript(spath);
+      let task = new ExecutorTask(cmd, spath, inf, outf);
       return task;
     }
     else {

@@ -403,10 +403,13 @@ server.registerTool(
   async ({ name, content, description }) => {
     let au = 'http://localhost:'+PORT+'/repository';
     let ap = '/apps/'+name+'.html';
-    let md = '---\ntype: Webb App\nresource: "['+name+']('+au+ap+')"\n---\n'+description;
+    let rec = {
+      type:'Webb App',
+      resource: '['+name+']('+au+ap+')'
+    };
 
     await repo.writeContent(ap, content);
-    await repo.writeContent(ap+'.md', md);
+    await repo.writeContent(ap+'.md', utils.format_md(description, rec));
 
     return {
       content: [{ 
@@ -430,10 +433,13 @@ server.registerTool(
   },
   async ({ name, content, description }) => {
     let ap = '/bins/'+name;
-    let md = '---\ntype: Transformation Script\nsource: '+ap+'\n---\n'+description;
+    let rec = {
+      type: 'Transformation Script',
+      script: ap
+    };
 
     await repo.writeContent(ap, content);
-    await repo.writeContent(ap+'.md', md);
+    await repo.writeContent(ap+'.md', utils.format_md(description, rec));
 
     return {
       content: [{ 

@@ -28,7 +28,7 @@ async function main() {
   let ls = await repo.find(args.folder[0], filter);
   for (let i = 0; i < ls.length; i++) {
     let it = ls[i];
-    console.log(ls);
+    console.log(it);
   }
 }
 

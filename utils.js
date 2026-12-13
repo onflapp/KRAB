@@ -71,6 +71,13 @@ function touch(p) {
   }
 }
 
+function format_md(txt, rec) {
+  if (!rec) return txt;
+  else {
+    return matter.stringify(txt || '', rec);
+  }
+}
+
 function read_json(p) {
   let n = resolve_path(p);
   return fs.readJsonSync(n);
@@ -147,6 +154,21 @@ function parse_args(options) {
   }
 }
 
+function str_to_list(str) {
+  if (!str) return [];
+  if (Array.isArray(str)) return str;
+  else if (typeof str == 'string') {
+    let a = str.split(/\,/);
+    let rv = [];
+    for (it of a) {
+      it = it.trim();
+      if (it) rv.push(it);
+    }
+    return rv;
+  }
+  else return [];
+}
+
 function escape_md(str) {
   if (!str) return str;
 
@@ -187,5 +209,7 @@ module.exports = {
   read_lines: read_lines,
   escape_md: escape_md,
   queue_exec_func: queue_exec_func,
+  format_md: format_md,
+  str_to_list: str_to_list,
   resolve_path: resolve_path
 };

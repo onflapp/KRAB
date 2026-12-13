@@ -2,10 +2,12 @@ const utils = require('./utils');
 const paths = require('path');
 const fs = require('fs-extra');
 const matter = require('gray-matter');
+const mime = require('mime-types');
 
 class Transformer {
-  constructor(exec) {
+  constructor(exec, reg) {
     this.executor = exec;
+    this.registry = reg;
   }
 
   async _writeFileMD(content, input) {
@@ -43,8 +45,27 @@ class Transformer {
       return;
     }
 
-    let name = ext+'2md';
-    let task = await this.executor.prepareTask(name, input);
+    let script = null;
+    let item = null;
+
+    let type = mime.lookup(input);
+    if (type) {
+      item = this.registry.lookup(type);
+      if (item) script = item.script;
+    }
+
+    if (!script) {
+      type = paths.extname(input);
+      item = this.registry.lookup(type);
+      if (item) script = item.script;
+    }
+
+    if (!script) {
+      console.error('unable to find script in registry for '+input);
+      return;
+    }
+
+    let task = await this.executor.prepareTask(script, input);
 
     if (task) {
       let content = await task.execute();
