@@ -104,14 +104,12 @@ function init_server_api(app) {
   app.get('/api/open', (req, res) => {
     let path = req.query.path;
     let url = req.query.url;
-
-    const proc = require('child_process');
-    
+ 
     if (path) {
       repo.resolvePath(path).then((rv) => {
         if (rv) {
           console.log('open file ' + rv);
-          proc.spawnSync('/usr/bin/open', [rv]);
+          utils.open_external(rv);
         }
         else {
           console.error('unable to open path ' + path);
@@ -120,7 +118,7 @@ function init_server_api(app) {
     }
     else if (url) {
       console.log('open URL ' + url);
-      proc.spawnSync('/usr/bin/open', [url]);
+      utils.open_external(rv);
     }
 
     res.send('done');

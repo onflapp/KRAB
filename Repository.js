@@ -401,10 +401,7 @@ class Repository {
       return text;
     }
     else {
-      let content = rec._content || '';
-      delete nrec._content;
-
-      let text = matter.stringify(content, nrec);
+      let text = rec._content;
       return text;
     }
   }

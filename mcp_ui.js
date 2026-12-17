@@ -8,6 +8,31 @@ function init_ui_handler(mcp) {
   const RESOURCE_MIME_TYPE = 'text/html;profile=mcp-app';
 
   mcp.registerTool(
+    'ask_user_input',
+    {
+      title: 'Ask user for input',
+      description: 'Show link and ask user for input in order to continue',
+      inputSchema: {
+        link: z.string().describe('URL link'),
+        message: z.string().optional().describe('message to display')
+      }
+    },
+    async ({ link, message}) => {
+
+      utils.open_external(link);
+
+      return {
+        content: [
+          {
+            type:'text',
+            text: 'link loaded' 
+          }
+        ]
+      };
+    },
+  );
+
+  mcp.registerTool(
     'display_dialog',
     {
       title: 'Display Dialog',

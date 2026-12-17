@@ -1,5 +1,7 @@
 const Repository = require('./Repository');
 const SearchIndex = require('./SearchIndex');
+const Archive = require('./Archive');
+const Tasks = require('./Tasks');
 
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
@@ -31,10 +33,24 @@ const PORT = config.port || 3000;
 
 const repo = new Repository(BASE);
 const index = new SearchIndex(BASE, repo);
+const arch = new Archive(repo, 'agent');
+const tasks = new Tasks(repo);
 
 /*
  * npx @modelcontextprotocol/inspector --tui node ./mcp.js
  * */
+
+async function __repo_write(path, data, comment) {
+  await arch.commit(path, 'initial');
+  await repo.write(path, data);
+  await arch.commit(path, comment);
+}
+
+async function __repo_writeContent(path, data, comment) {
+  await arch.commit(path, 'initial');
+  await repo.write(path, data);
+  await arch.commit(path, comment);
+}
 
 server.registerTool(
   "describe_api",
@@ -333,10 +349,11 @@ server.registerTool(
         rec[k] = mdata[k];
       }
       rec._content = mtext;
-      repo.write(path, rec);
+
+      await __repo_write(path, rec, 'write_text_content');
     }
     else if (mtext) {
-      repo.write(path, {_content:mtext});
+      await __repo_write(path, {_content:mtext}, 'write_text_content');
     }
 
     return {
@@ -377,7 +394,8 @@ server.registerTool(
 
     for (let k in map) {
       let v = map[k];
-      repo.write(k, v);
+
+      await __repo_write(k, v, 'update_metadata');
     }
 
     return {
@@ -408,8 +426,8 @@ server.registerTool(
       resource: '['+name+']('+au+ap+')'
     };
 
-    await repo.writeContent(ap, content);
-    await repo.writeContent(ap+'.md', utils.format_md(description, rec));
+    await __repo_writeContent(ap, content, 'publish_webapp');
+    await __repo_writeContent(ap+'.md', utils.format_md(description, rec), 'publish_webapp');
 
     return {
       content: [{ 
@@ -438,8 +456,8 @@ server.registerTool(
       script: ap
     };
 
-    await repo.writeContent(ap, content);
-    await repo.writeContent(ap+'.md', utils.format_md(description, rec));
+    await __repo_writeContent(ap, content, 'publish_script');
+    await __repo_writeContent(ap+'.md', utils.format_md(description, rec), 'publish_script');
 
     return {
       content: [{ 
@@ -449,6 +467,93 @@ server.registerTool(
     };
   }
 );
+
+server.registerTool(
+  "start_task",
+  {
+    title: "Start working on a task",
+    description: utils.read_text('./system/docs/mcp-start_task.md'),
+    inputSchema: {
+      blueprint: z.string().describe("path to process blueprint or list of actions"),
+      description: z.string().optional().describe("task description")
+    }
+  },
+  async ({ blueprint, description }) => {
+    let rec = await tasks.start(blueprint, description);
+    let msg = '';
+
+    if (rec) {
+      msg =  'task has been started in folder ' + rec.folder + '\n';
+      msg += 'to accomplish this task, follow this process: \n' + rec.process;
+    }
+    else {
+      msg = "unable to start the task, the blueprint doesn't exist?";
+    }
+    
+    return {
+      content: [{ 
+        type: "text",
+        text: msg
+      }] 
+    };
+  }
+);
+
+server.registerTool(
+  "update_task_status",
+  {
+    title: "Update status of a task",
+    description: utils.read_text('./system/docs/mcp-update_task_status.md'),
+    inputSchema: {
+      path: z.string().describe("path task's folder"),
+      status: z.string().describe("task status")
+    }
+  },
+  async ({ path, status }) => {
+    let rv = await tasks.update(path, status);
+    let msg = '';
+
+    if (rv) msg = 'the task status has been updated';
+    else msg = 'unable to find the task';
+
+    return {
+      content: [{ 
+        type: "text",
+        text: msg
+      }] 
+    };
+  }
+);
+
+server.registerTool(
+  "get_task_status",
+  {
+    title: "Get status of a task",
+    description: utils.read_text('./system/docs/mcp-get_task_status.md'),
+    inputSchema: {
+      path: z.string().describe("path task's folder")
+    }
+  },
+  async ({ path }) => {
+    let rec = await tasks.status(path);
+    let msg = '';
+
+    if (rec) {
+      msg = 'the task status is "'+rec.status+'"';
+    }
+    else {
+      msg = "the task doesn't exit";
+    }
+
+    return {
+      content: [{ 
+        type: "text",
+        text: msg
+      }] 
+    };
+  }
+);
+
 
 server.registerTool(
   "make_repository_link",

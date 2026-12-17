@@ -2,6 +2,7 @@ const paths = require('node:path');
 const hash = require('node:crypto');
 const fs = require('fs-extra');
 const matter = require('gray-matter');
+const proc = require('child_process');
 
 function queue_exec_func(name, func) {
   if (!name) return false;
@@ -175,6 +176,10 @@ function escape_md(str) {
   return str.replace(/\|/g, '\\|');
 }
 
+function open_external(url) {
+  proc.spawnSync('/usr/bin/open', [url]);
+}
+
 function track_stats(file) {
   let q = global[file];
   if (q) return;
@@ -211,5 +216,6 @@ module.exports = {
   queue_exec_func: queue_exec_func,
   format_md: format_md,
   str_to_list: str_to_list,
+  open_external: open_external,
   resolve_path: resolve_path
 };
