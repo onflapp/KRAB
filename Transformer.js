@@ -72,7 +72,7 @@ class Transformer {
       if (!content) content = '<!-- empty -->';
 
       let rv = await this._writeFileMD(content, input);
-      console.log(rv);
+      return rv;
     }
     else {
       console.error('no hander found for ' + ext);
@@ -80,7 +80,7 @@ class Transformer {
   }
 
   async transform(type, input) {
-    await this._transMD(input);
+    return await this._transMD(input);
   }
 }
 

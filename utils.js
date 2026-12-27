@@ -37,12 +37,21 @@ function queue_exec_func(name, func) {
   if (!queue.executing) {
     queue.executing = true;
     queue.actions.push(func);
-    exec_fn();
+    setTimeout(function() {
+      exec_fn();
+    },0);
   }
   else {
-    queue.actions.pop();
     queue.actions.push(func);
   }
+}
+
+async function sleep(tm) {
+  return new Promise(function(done, err) {
+    setTimeout(function() {
+      done();
+    }, tm);
+  });
 }
 
 function resolve_path(p) {
@@ -55,8 +64,10 @@ function resolve_path(p) {
   }
 }
 
-function touch(p) {
-  const now = new Date();
+function touch(p, ts) {
+  let now =  new Date();
+  if (ts) now = new Date(ts);
+
   try {
     fs.utimesSync(p, now, now);
     return true;

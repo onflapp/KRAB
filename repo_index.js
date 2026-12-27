@@ -6,6 +6,7 @@ const config = utils.read_json('./config.json');
 
 const path = config.repositoryBase || './_repository';
 const args = utils.parse_args({
+  path: { type: 'string', short:'p' }
 });
 
 const repo = new Repository(path);
@@ -16,13 +17,21 @@ async function index_records() {
   for (let i = 0; i < ls.length; i++) {
     let rec = ls[i];
     
-    index.update(rec);
+    await index.update(rec);
   }
 }
 
 async function main() {
-  await index_records();
-  await index.cleanUpIndex();
+  if (args.values.path) {
+    let rec = await repo.read(args.values.path);
+    if (rec) {
+      await index.update(rec);
+    }
+  }
+  else {
+    await index_records();
+    await index.cleanUpIndex();
+  }
 }
 
 main();

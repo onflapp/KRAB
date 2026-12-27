@@ -42,13 +42,13 @@ const tasks = new Tasks(repo);
 
 async function __repo_write(path, data, comment) {
   await arch.commit(path, 'initial');
-  await repo.write(path, data);
+  await repo.writeContent(path, data);
   await arch.commit(path, comment);
 }
 
 async function __repo_writeContent(path, data, comment) {
   await arch.commit(path, 'initial');
-  await repo.write(path, data);
+  await repo.writeContent(path, data);
   await arch.commit(path, comment);
 }
 
@@ -411,7 +411,7 @@ server.registerTool(
   "publish_webapp",
   {
     title: "Publish custom web application",
-    description: "Publish custom web application that will access the content repository using REST API. The web app is stored as /apps<name>.html and accessible using http://localhost:"+PORT+"/content<name>.html URL. This tool is for publishing web apps only, use tool publish_script to publish executable scripts, commands or services",
+    description: utils.read_text('./system/docs/mcp-publish_webapp.md'),
     inputSchema: {
       name: z.string().describe("name of the webapp"),
       content: z.string().describe("HTML content of the webapp"),
@@ -419,7 +419,7 @@ server.registerTool(
     }
   },
   async ({ name, content, description }) => {
-    let au = 'http://localhost:'+PORT+'/repository';
+    let au = 'http://localhost:'+PORT+'';
     let ap = '/apps/'+name+'.html';
     let rec = {
       type:'Webb App',
@@ -483,8 +483,9 @@ server.registerTool(
     let msg = '';
 
     if (rec) {
-      msg =  'task has been started in folder ' + rec.folder + '\n';
+      msg =  'task has been started in folder "' + rec.folder + '"\n';
       msg += 'to accomplish this task, follow this process: \n' + rec.process;
+      msg += '\n\nupdate task progress as you complete each step';
     }
     else {
       msg = "unable to start the task, the blueprint doesn't exist?";
@@ -514,6 +515,33 @@ server.registerTool(
     let msg = '';
 
     if (rv) msg = 'the task status has been updated';
+    else msg = 'unable to find the task';
+
+    return {
+      content: [{ 
+        type: "text",
+        text: msg
+      }] 
+    };
+  }
+);
+
+server.registerTool(
+  "update_task_progress",
+  {
+    title: "Update task progress",
+    description: utils.read_text('./system/docs/mcp-update_task_progress.md'),
+    inputSchema: {
+      path: z.string().describe("path task's folder"),
+      title: z.string().describe("title of step"),
+      description: z.string().describe("describe step")
+    }
+  },
+  async ({ path, title, description }) => {
+    let rv = await tasks.progress(path, title, description);
+    let msg = '';
+
+    if (rv) msg = 'the task progress has been updated';
     else msg = 'unable to find the task';
 
     return {

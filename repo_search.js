@@ -19,6 +19,15 @@ const args = utils.parse_args({
 const repo = new Repository(path);
 const index = new SearchIndex(path, repo);
 
+function cluster(ls, words) {
+  let item = [];
+
+  for (let i = 0; i < ls.length; i++) {
+    let it = ls[i];
+    console.log(it);
+  }
+}
+
 async function main() {
   let filter = {};
   let query = args.query[0];
@@ -31,8 +40,9 @@ async function main() {
   let ls = await index.search(query, filter)
   for (let i = 0; i < ls.length; i++) {
     let it = ls[i];
-    console.log(it);
+    //console.log(it);
   }
+  cluster(ls);
 }
 
 main();

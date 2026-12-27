@@ -62,9 +62,45 @@ class Tasks {
     return true;
   }
 
+  async progress(path, title, desc) {
+    let sp = this._statusPath(path);
+    let rec = await this.repository.read(sp);
+    if (!rec) {
+      console.error('path '+path+" doesn't exist");
+      return false;
+    }
+
+    let txt = rec._content || '';
+    let ts = (new Date().toISOString());
+    txt += '\n# step ' + title + ' - ' + ts + '\n\n' + desc + '\n---\n';
+
+    rec._content = txt;
+
+    await this.repository.write(sp, rec);
+    return true;
+  }
+
   async status(path) {
     let rec = await this.repository.read(this._statusPath(path));
     return rec;
+  }
+
+  async list() {
+    let p = 'tasks';
+    let f = {
+      type:'Process Task',
+      name:'status.md'
+    };
+
+    let ls = await this.repository.find(p, f);
+    return ls.map((it) => {
+      let rec = {
+        folder:it.folder,
+        title:it.title,
+        status:it.status
+      };
+      return rec;
+    });
   }
 
   async notify(path, message) {

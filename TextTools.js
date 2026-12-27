@@ -88,11 +88,50 @@ function extract_context(text, query, max) {
   return rv;
 }
 
+function count_words(lines, words) {
+  let rv = {};
+  let lookup_word = function(k) {
+    let wr = rv[k];
+    if (!wr) {
+      wr = { count: 0 };
+      rv[k] = wr;
+    }
+    return wr;
+  }
+
+  lines.forEach((line) => {
+    let wl = line.split(/\b/);
+    wl.forEach((w) => {
+      w = w.toLowerCase();
+      if (words.indexOf(w) != -1) {
+        let wr = lookup_word(w);
+        wr.count++;
+      }
+    });
+  });
+
+  return rv;
+}
+
+function extract_words(query) {
+  const opwords = ['AND', 'OR', 'NOT'];
+
+  let terms = query.split(/\W/).filter((it) => {
+    let w = it.trim().toUpperCase();
+
+    if (!w) return false;
+    else if (opwords.indexOf(w) != -1) return false;
+    else return true;
+  });
+
+  return terms;
+}
+
 function extract_context_line(text, query, max = 5) {
   const stowords = require('stopword').eng;
 
   let words = text.split(/\b/);
-  let terms = query.split(' ');
+  let terms = extract_words(query);
   let range = max;
 
   const targetSet = new Set(
@@ -165,5 +204,7 @@ module.exports = {
   deduplicate_text:deduplicate_text,
   split_sentences:split_sentences,
   cleanup_text:cleanup_text,
+  count_words:count_words,
+  extract_words: extract_words,
   extract_context:extract_context
 };

@@ -28,6 +28,36 @@ class SearchIndex {
     this.typesSQL = this.database.prepare('SELECT rec_type FROM SearchIndex GROUP BY rec_type');
   }
 
+  _scoreRecords(ls) {
+    let max = 0;
+    for (let it of ls) {
+      if (it._words) {
+        let s = 0;
+        for (let w in it._words) {
+          let c = it._words[w];
+          s += (100 + c.count);
+        }
+        it._score = s;
+        if (s > max) max = s;
+      }
+    }
+
+    let m = (Math.floor(max / 100)* 100);
+
+    ls  = ls.filter((a) => {
+      return a._score > m;
+    });
+
+    /*
+    ls  = ls.sort((a, b) => {
+      return a._score - b._score;
+    });
+    */
+    
+    return ls;
+
+  }
+
   async _extractRecord(rec, query, inc_text) {
     const tools = require('./TextTools');
     let rv = {};
@@ -51,6 +81,7 @@ class SearchIndex {
 
     if (query) {
       rv._matches = tools.extract_context(rec.rec_body, query, 10);
+      rv._words = tools.count_words(rv._matches, tools.extract_words(query));
     }
     
     if (!inc_text) delete rv._content;
@@ -81,7 +112,7 @@ class SearchIndex {
       }
 		}
 
-    return r.join(' ');
+    return r.join(' OR ');
   }
 
   _make_attr_text(rec) {
@@ -98,6 +129,11 @@ class SearchIndex {
     }
 
     return text.join('\n');
+  }
+
+  _make_text(rec) {
+    if (!rec) return null;
+    else return rec._content;
   }
 
   async update(rec) {
@@ -119,12 +155,24 @@ class SearchIndex {
       if (Array.isArray(rec.tags) && rec.tags.length) rec.tags = rec.tags.join(',');
       tags = rec.tags;
     }
-
+    
     if (text) {
       text += '\n' + this._make_attr_text(rec);
     }
     else {
       text = this._make_attr_text(rec);
+    }
+
+    if (rec.content) {
+      let cp = paths.join(rec.folder, rec.content);
+      let cr = await this.repository.read(cp);
+      if (cr) {
+        let ct = this._make_text(cr);
+        if (ct) {
+          text += '\n' + cp + '\n';
+          text += ct;
+        }
+      }
     }
 
     if (rv) {
@@ -258,7 +306,10 @@ class SearchIndex {
           if (info) results.push(info);
 
           rn++;
-          if (rn == rv.length) done(results);
+          if (rn == rv.length) {
+            if (query) done(self._scoreRecords(results));
+            else done(results);
+          }
         });
       }
     });

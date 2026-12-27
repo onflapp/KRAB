@@ -5,6 +5,9 @@ const matter = require('gray-matter');
 
 class Repository {
   constructor(repoPath) {
+    const EventEmmiter = require('node:events');
+
+    this.emitter = new EventEmmiter();
     this.repoPath = utils.resolve_path(repoPath);
     fs.ensureDirSync(this.repoPath);
   }
@@ -173,6 +176,7 @@ class Repository {
       if (tree && depth) {
         ls = ls.filter((it) => {
           if (it.name.charAt(0) == '.') return false;
+          if (it.parentPath.match(/\/\./)) return false;
           if (it.isFile() && self._matchName(it.name) == false) return false;
 
           let p = it.parentPath.substr(path.length);
@@ -187,6 +191,7 @@ class Repository {
       else {
         ls = ls.filter((it) => {
           if (it.name.charAt(0) == '.') return false;
+          if (it.parentPath.match(/\/\./)) return false;
           if (it.isFile() && self._matchName(it.name) == false) return false;
           return true;
         });
@@ -246,6 +251,14 @@ class Repository {
     return rv;
   }
 
+  on(name, fn) {
+    this.emitter.on(name, fn);
+  }
+
+  off(name, fn) {
+    this.emitter.off(name, fn);
+  }
+
   async resolvePath(path) {
     let p = paths.join(this.repoPath, path);
 
@@ -300,6 +313,7 @@ class Repository {
   async writeContent(path, content) {
     let p = await this._preparePath(path);
     await fs.writeFile(p, content);
+    this.emitter.emit('change', path);
   }
 
   async importContent(source, path, move) {
@@ -307,10 +321,12 @@ class Repository {
     if (move) {
       console.log('move:' + source + ' to ' + p);
       await fs.move(source, p, {overwrite:true});
+      this.emitter.emit('import', path);
     }
     else {
       console.log('copy:' + source + ' to ' + p);
       await fs.copy(source, p, {overwrite:true});
+      this.emitter.emit('import', path);
     }
 
     let ext = paths.extname(path);
@@ -363,6 +379,7 @@ class Repository {
 
     let data = matter.stringify(content || '', nrec);
     await fs.writeFile(p, data);
+    this.emitter.emit('change', path);
   }
 
   async read(path) {

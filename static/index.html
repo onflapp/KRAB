@@ -46,14 +46,29 @@
     </script>
   </head>
   <body>
+    <h1>Getting started</h1>
+
+    First, configure the mcp server.
+
     <h3>Claude MCP setup</h3>
 
-    <div>Settings - Desktop app</div>
-    <div>Extensions - manage</div>
-    <div>Edit config (claude_desktop_config.json)</div>
-    <div>copy and paste inside <code>"mcpServers": { }</code></div>
+    Navigate trough menus:
+    <ul>
+      <li>Settings...</li>
+      <li>Desktop app (left side)</li>
+      <li>Extensions - Manage</li>
+      <li>Local MCP - Edit Config</li>
+    </ul>
+
+    Edit the <b>claude_desktop_config.json</b> file:
+
+    <ul>
+      <li>find <code>"mcpServers": { }</code></li>
+      <li>copy and paste the following code inside:</li>
+    </ul>
     <pre id="claude_info"></pre>
-    <div>restart Claude app</div>
+
+    Restart Claude app
     <script>claude_info()</script>
 
     <h3>ChatGPT MCP setup</h3>
@@ -67,12 +82,26 @@
     <div>Arguments: <code id="chatgpt_info"></code></div>
     <script>chatgpt_info()</script>
 
-    <h3>Getting started building your app</h3>
+    <hr>
+
+    <h1>Using the repository</h1>
+
+    prompt:
     <pre>
-    prompt: give me API information from the app_repository MCP
-create web app using this API to...
+    give me all tools for the app_repository MCP
+    </pre>
+
+    <hr>
+
+    <h1>Building your app</h1>
+
+    prompt:
+    <pre>
+    give me API information from the app_repository MCP
+    create web app using this API to...
     get tools from app_repository MCP
     </pre>
+
 
     <h3>Available Apps</h3>
     <ul id="app_list"></ul>

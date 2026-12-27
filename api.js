@@ -1,5 +1,7 @@
 const Repository = require('./Repository');
 const SearchIndex = require('./SearchIndex');
+const Archive = require('./Archive');
+const Tasks = require('./Tasks');
 
 const fs = require('fs-extra');
 const paths = require('path');
@@ -8,10 +10,6 @@ const matter = require('gray-matter');
 const utils = require('./utils.js');
 
 const config = utils.read_json('./config.json');
-const BASE = utils.resolve_path(config.repositoryBase || './_repository');
-
-const repo = new Repository(BASE);
-const index= new SearchIndex(BASE, repo);
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -25,7 +23,9 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage: storage });
 
-function init_server_api(app) {
+function init_server_api(app, repo, index) {
+  const arch = new Archive(repo, 'api');
+  const tasks = new Tasks(repo);
 
   app.get('/', (req, res) => {
     res.redirect('/static/index.html');
@@ -163,8 +163,11 @@ function init_server_api(app) {
         for (let k in mdata) {
           rec[k] = mdata[k];
         }
+        rec._content = minfo.content;
       }
-      rec._content = txt;
+      else {
+        rec._content = txt;
+      }
 
       repo.write(fp, rec).then((rv) => {
         res.redirect(forward);
@@ -180,6 +183,21 @@ function init_server_api(app) {
     let path = req.params.filepath.join('/');
     
     repo.resolvePath(path).then((fp) => {
+      if (fp) {
+        console.log(fp);
+        res.sendFile(fp);
+      }
+      else {
+        res.status(404).send('invalid path');
+      }
+    });
+
+  });
+
+  app.get('/apps*filepath', (req, res) => {
+    let path = req.params.filepath.join('/');
+    
+    repo.resolvePath('/apps'+path).then((fp) => {
       if (fp) {
         console.log(fp);
         res.sendFile(fp);
