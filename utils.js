@@ -4,46 +4,36 @@ const fs = require('fs-extra');
 const matter = require('gray-matter');
 const proc = require('child_process');
 
-function queue_exec_func(name, func) {
-  if (!name) return false;
-  if (!func) return false;
+const _queues = new Map();
 
-  let queue = this['_queue_'+name];
+function queue_exec_func(name, func, arg) {
+  if (!name || typeof func !== 'function') return false;
+
+  let queue = _queues.get(name);
   if (!queue) {
-    queue = {
-      actions: [],
-      executing: false
-    };
-    this['_queue_'+name] = queue;
+    queue = { actions: [], executing: false };
+    _queues.set(name, queue);
   }
 
-  let exec_fn = function() {
-    let f = queue.actions.shift();
+  queue.actions.push({ func, arg });
+  if (queue.executing) return true;
 
-    if (f && f.constructor.name == 'AsyncFunction') {
-      f().then(function() {
-        exec_fn();
-      });
+  queue.executing = true;
+  setTimeout(async () => {
+    while (queue.actions.length) {
+      const { func, arg } = queue.actions.shift();
+      try {
+        await func(arg);          // handles sync, async and promise-returning functions
+      } 
+      catch (e) {
+        console.error(`queue "${name}" action failed:`, e);
+      }
     }
-    else if (f && f instanceof Function) {
-      f();
-      exec_fn();
-    }
-    else {
-      queue.executing = false;
-    }
-  };
+    queue.executing = false;
+    _queues.delete(name);         // clean up; recreated on the next call
+  }, 0);
 
-  if (!queue.executing) {
-    queue.executing = true;
-    queue.actions.push(func);
-    setTimeout(function() {
-      exec_fn();
-    },0);
-  }
-  else {
-    queue.actions.push(func);
-  }
+  return true;
 }
 
 async function sleep(tm) {

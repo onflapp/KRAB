@@ -131,6 +131,21 @@ class SearchIndex {
     return text.join('\n');
   }
 
+  async _update_dependent(toi, id) {
+    let q = 'SELECT rec_id FROM SearchIndex WHERE rec_body MATCH \'"'+id+'"\'';
+    let depSQL = this.database.prepare(q);
+    let rv = depSQL.all();
+
+    for (let i = 0; i < rv.length; i++) {
+      let row = rv[i];
+      let rec = await this.repository.read(row.rec_id);
+      if (rec) {
+        rec._toi = toi;
+        await this.update(rec);
+      }
+    }
+  }
+
   _make_text(rec) {
     if (!rec) return null;
     else return rec._content;
@@ -167,9 +182,9 @@ class SearchIndex {
       let cp = paths.join(rec.folder, rec.content);
       let cr = await this.repository.read(cp);
       if (cr) {
+        text += '\n' + cp + '\n';
         let ct = this._make_text(cr);
         if (ct) {
-          text += '\n' + cp + '\n';
           text += ct;
         }
       }
@@ -179,12 +194,17 @@ class SearchIndex {
       if (toi && rv.rec_toi != toi) {
         console.log('U:'+id);
         this.updateSQL.run(''+toi, ts.getTime(), folder, name, type, title, tags, text, id);
+        await this._update_dependent(toi, id);
+      }
+      else {
+        console.log('no change '+id);
       }
     }
     else {
       console.log('I:'+id);
       this.insertSQL.run(id, ''+toi, ts.getTime(), folder, name, type, title, tags, text);
-    }  
+      await this._update_dependent(id);
+    } 
   }
 
   async cleanUpIndex() {

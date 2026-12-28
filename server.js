@@ -39,26 +39,23 @@ function start_http() {
 function start_monitor() {
   reg.load('Transformation Script');
 
-  repo.on('change', function(p) {
-    console.log('c ---- ' + p);
+  let proc = async function(path) {
+    let ext = paths.extname(path);
 
-    let proc = async function() {
-      let path = p;
+    if (ext != '.md') {
+      await proc_trans(path);
+    }
+    else {
       await proc_index(path);
-    };
+    }
+  };
 
-    utils.queue_exec_func('content_trans_queue', proc);
+  repo.on('change', function(p) {
+    utils.queue_exec_func('content_trans_queue', proc, p);
   });
 
   repo.on('import', function(p) {
-    console.log('i ---- ' + p);
-
-    let proc = async function() {
-      let path = p;
-      await proc_trans(path);
-    };
-
-    utils.queue_exec_func('content_trans_queue', proc);
+    utils.queue_exec_func('content_trans_queue', proc, p);
   });
 
 }
@@ -66,7 +63,7 @@ function start_monitor() {
 async function proc_index(path) {
   console.log('index:'+path);
   
-  let rec = repo.read(path);
+  let rec = await repo.read(path);
   if (rec) {
     await index.update(rec);
   }
@@ -78,7 +75,6 @@ async function proc_trans(path) {
   console.log('trans:'+path);
 
   let rv = await trans.transform('md', path);
-  console.log('===>'+rv);
   return rv;
 
 }
