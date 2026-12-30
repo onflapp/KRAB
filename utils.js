@@ -23,14 +23,14 @@ function queue_exec_func(name, func, arg) {
     while (queue.actions.length) {
       const { func, arg } = queue.actions.shift();
       try {
-        await func(arg);          // handles sync, async and promise-returning functions
+        await func(arg);
       } 
       catch (e) {
         console.error(`queue "${name}" action failed:`, e);
       }
     }
     queue.executing = false;
-    _queues.delete(name);         // clean up; recreated on the next call
+    _queues.delete(name);
   }, 0);
 
   return true;

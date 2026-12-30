@@ -101,6 +101,14 @@ function init_server_api(app, repo, index) {
     });
   });
 
+  app.get('/api/changes', (req, res) => {
+    let path = req.query.path;
+
+    arch.changes(path).then((rv) => {
+      res.send(rv);
+    });
+  });
+
   app.get('/api/open', (req, res) => {
     let path = req.query.path;
     let url = req.query.url;

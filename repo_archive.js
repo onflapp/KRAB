@@ -18,7 +18,10 @@ async function main() {
     arch.commit(args.values.archive, 'repo_archive');
   }
   else if (args.values.diff) {
-    //let changes = await arch.changes(args.values.diff);
+    let changes = await arch.changes(args.values.diff);
+    console.log(changes);
+  }
+  else {
     let changes = await arch.changes();
     console.log(changes);
   }
